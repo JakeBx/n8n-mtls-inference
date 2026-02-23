@@ -1,0 +1,68 @@
+services:
+  # ============================================================
+  # n8n - Workflow automation with TOADSTAR custom nodes
+  # ============================================================
+  n8n:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.n8n
+    container_name: toadstar-n8n
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_HOST=0.0.0.0
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - NODE_ENV=production
+      - N8N_CUSTOM_EXTENSIONS=/opt/n8n-custom-nodes
+      # Allow connections to self-signed cert servers within Docker network
+      - NODE_TLS_REJECT_UNAUTHORIZED=0
+    volumes:
+      - n8n_data:/home/node/.n8n
+    networks:
+      - toadstar
+    depends_on:
+      ollama-proxy:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:5678/healthz || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # ============================================================
+  # nginx - mTLS reverse proxy for host Ollama
+  # Proxies to host.docker.internal:11434 (Ollama on host machine)
+  # ============================================================
+  ollama-proxy:
+    image: nginx:alpine
+    container_name: toadstar-ollama-proxy
+    restart: unless-stopped
+    ports:
+      - "8443:8443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ../certs/output/server.crt:/etc/nginx/certs/server.crt:ro
+      - ../certs/output/server.key:/etc/nginx/certs/server.key:ro
+      - ../certs/output/ca.crt:/etc/nginx/certs/ca.crt:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - toadstar
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+networks:
+  toadstar:
+    driver: bridge
+    name: toadstar-network
+
+volumes:
+  n8n_data:
+    name: toadstar-n8n-data

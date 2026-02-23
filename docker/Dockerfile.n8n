@@ -1,0 +1,25 @@
+# Custom n8n image with TOADSTAR nodes installed
+FROM docker.n8n.io/n8nio/n8n:latest
+
+# Switch to root to install custom nodes
+USER root
+
+# Create custom nodes directory OUTSIDE the .n8n volume mount
+RUN mkdir -p /opt/n8n-custom-nodes
+
+# Copy the TOADSTAR nodes package
+COPY --chown=node:node n8n-nodes-toadstar /opt/n8n-custom-nodes/n8n-nodes-toadstar
+
+# Install dependencies (including devDependencies for build), build, then prune
+WORKDIR /opt/n8n-custom-nodes/n8n-nodes-toadstar
+RUN NODE_ENV=development npm install && \
+    npm run build && \
+    npm prune --production
+
+# Switch back to the default n8n user
+USER node
+
+# Set the custom extension directory (outside .n8n so it won't be hidden by volume mounts)
+ENV N8N_CUSTOM_EXTENSIONS="/opt/n8n-custom-nodes"
+
+WORKDIR /home/node

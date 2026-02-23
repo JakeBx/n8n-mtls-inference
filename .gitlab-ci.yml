@@ -1,0 +1,56 @@
+stages:
+  - build
+
+variables:
+  # Use Docker BuildKit for faster builds
+  DOCKER_BUILDKIT: "1"
+
+# ─────────────────────────────────────────────────────────────
+# n8n with TOADSTAR custom nodes
+# ─────────────────────────────────────────────────────────────
+build-n8n:
+  stage: build
+  image: docker:27
+  services:
+    - docker:27-dind
+  variables:
+    DOCKER_TLS_CERTDIR: "/certs"
+    IMAGE_NAME: "${CI_REGISTRY_IMAGE}/n8n"
+  only:
+    - main
+  before_script:
+    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
+  script:
+    - |
+      docker build \
+        --file docker/Dockerfile.n8n \
+        --tag "${IMAGE_NAME}:${CI_COMMIT_SHORT_SHA}" \
+        --tag "${IMAGE_NAME}:latest" \
+        .
+    - docker push "${IMAGE_NAME}:${CI_COMMIT_SHORT_SHA}"
+    - docker push "${IMAGE_NAME}:latest"
+
+# ─────────────────────────────────────────────────────────────
+# Kubeflow code-server notebook with n8n + TOADSTAR custom nodes
+# ─────────────────────────────────────────────────────────────
+build-codeserver-n8n:
+  stage: build
+  image: docker:27
+  services:
+    - docker:27-dind
+  variables:
+    DOCKER_TLS_CERTDIR: "/certs"
+    IMAGE_NAME: "${CI_REGISTRY_IMAGE}/codeserver-n8n"
+  only:
+    - main
+  before_script:
+    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
+  script:
+    - |
+      docker build \
+        --file docker/Dockerfile.codeserver-n8n \
+        --tag "${IMAGE_NAME}:${CI_COMMIT_SHORT_SHA}" \
+        --tag "${IMAGE_NAME}:latest" \
+        .
+    - docker push "${IMAGE_NAME}:${CI_COMMIT_SHORT_SHA}"
+    - docker push "${IMAGE_NAME}:latest"

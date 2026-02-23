@@ -1,0 +1,18 @@
+# Git
+.git
+.gitignore
+
+# Documentation
+README.md
+plans/
+
+# IDE
+.vscode/
+.idea/
+
+# Node dependencies (will be installed during build)
+n8n-nodes-toadstar/node_modules/
+n8n-nodes-toadstar/dist/
+
+# OS
+.DS_Store

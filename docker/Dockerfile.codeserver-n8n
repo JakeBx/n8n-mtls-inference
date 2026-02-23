@@ -1,0 +1,34 @@
+# Code-server notebook image with n8n + TOADSTAR custom nodes
+# Based on Kubeflow's codeserver-python notebook server
+FROM ghcr.io/kubeflow/kubeflow/notebook-servers/codeserver-python:latest
+
+USER root
+
+# Install Node.js 20.x LTS (n8n requires Node.js >= 18)
+RUN curl -fsSL https://deb.nodesource.com/setup_20.x | bash - && \
+    apt-get install -y --no-install-recommends nodejs && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
+
+# Install n8n globally
+RUN npm install -g n8n
+
+# Create custom nodes directory
+RUN mkdir -p /opt/n8n-custom-nodes
+
+# Copy the TOADSTAR nodes package
+COPY n8n-nodes-toadstar /opt/n8n-custom-nodes/n8n-nodes-toadstar
+
+# Install dependencies, build, then prune to production only
+WORKDIR /opt/n8n-custom-nodes/n8n-nodes-toadstar
+RUN NODE_ENV=development npm install && \
+    npm run build && \
+    npm prune --production
+
+# Set n8n custom extensions path
+ENV N8N_CUSTOM_EXTENSIONS="/opt/n8n-custom-nodes"
+
+# Switch back to the default notebook user
+USER $NB_USER
+
+WORKDIR /home/$NB_USER
